@@ -1,9 +1,462 @@
-const firebaseConfig = {
-  apiKey: "AIzaSyDJL-SooIjO4oLKACRQL_hnwRWJar1jBwE",
-  authDomain: "busyard-pro.firebaseapp.com",
-  projectId: "busyard-pro",
-  storageBucket: "busyard-pro.firebasestorage.app",
-  messagingSenderId: "811807430323",
-  appId: "1:811807430323:web:d9fe5b6c81713b94d942c6",
-  measurementId: "G-ZRR831JB27"
-};
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BusYard Pro — Smart NH-44 Bus Parking SaaS</title>
+  <style>
+    :root {
+      --navy: #0f243e;
+      --navy-2: #18375d;
+      --accent: #f05a28;
+      --accent-2: #d94818;
+      --bg: #f3f5f8;
+      --card: #ffffff;
+      --text: #142033;
+      --muted: #5e6d82;
+      --border: #dce3ec;
+      --ok: #15803d;
+      --warn: #b45309;
+      --bad: #b91c1c;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; }
+    .hidden { display: none !important; }
+
+    /* Gate / Auth Modals */
+    .overlay {
+      position: fixed; inset: 0; background: rgba(15, 36, 62, 0.86);
+      display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .panel {
+      background: var(--card); border-radius: 14px; width: 100%; max-width: 440px;
+      padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+    }
+    .brand-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .badge { background: #fff0ea; color: var(--accent); font-weight: 700; font-size: 12px; padding: 4px 10px; border-radius: 999px; }
+    h1 { font-size: 22px; color: var(--navy); }
+    p.sub { color: var(--muted); font-size: 13px; margin: 6px 0 16px; line-height: 1.45; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--navy); margin: 10px 0 4px; }
+    input, select {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px;
+    }
+    button {
+      cursor: pointer; border: none; border-radius: 8px; padding: 10px 14px; font-weight: 600; font-size: 14px;
+    }
+    .btn-primary { background: var(--accent); color: #fff; width: 100%; margin-top: 14px; }
+    .btn-primary:hover { background: var(--accent-2); }
+    .btn-navy { background: var(--navy); color: #fff; }
+    .btn-ghost { background: #eef2f7; color: var(--navy); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .hint { background: #f8fafc; border: 1px dashed var(--border); border-radius: 8px; padding: 10px; font-size: 12px; color: var(--muted); margin-top: 12px; }
+    .err { color: var(--bad); font-size: 12px; margin-top: 8px; min-height: 16px; }
+
+    /* App Shell */
+    .shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+    aside { background: var(--navy); color: #fff; padding: 18px 14px; display: flex; flex-direction: column; gap: 6px; }
+    .side-title { font-size: 18px; font-weight: 800; padding: 4px 8px; }
+    .side-sub { font-size: 11px; color: #9fb3cc; padding: 0 8px 12px; border-bottom: 1px solid rgba(255,255,255,0.12); }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent; color: #dce6f2;
+      padding: 10px 12px; border-radius: 8px; font-size: 13px;
+    }
+    .nav-btn.active, .nav-btn:hover { background: var(--navy-2); color: #fff; }
+    .side-footer { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.12); }
+
+    main { padding: 20px; max-width: 1280px; width: 100%; }
+    .topbar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .sync-pill { font-size: 12px; padding: 5px 10px; border-radius: 999px; background: #e2e8f0; color: var(--navy); font-weight: 600; }
+    .sync-pill.live { background: #dcfce7; color: var(--ok); }
+
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-val { font-size: 24px; font-weight: 800; color: var(--navy); margin-top: 4px; }
+
+    .bays { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
+    .bay {
+      border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; font-size: 12px;
+      background: #f0fdf4; color: var(--ok); font-weight: 700;
+    }
+    .bay.occ { background: #fff0ea; color: var(--accent-2); border-color: #fdba74; }
+    .bay.locked { background: #f1f5f9; color: #64748b; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 12px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+    .row-gap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    @media (max-width: 820px) {
+      .shell { grid-template-columns: 1fr; }
+      aside { flex-direction: row; flex-wrap: wrap; align-items: center; }
+      .side-footer { flex-direction: row; margin-top: 0; border-top: none; padding-top: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. License Activation Gate -->
+  <div id="licenseGate" class="overlay">
+    <div class="panel">
+      <div class="brand-row">
+        <span class="badge">LICENSE GATE</span>
+        <h1>BusYard Pro</h1>
+      </div>
+      <p class="sub">Activate your NH-44 bus yard license key to unlock the dashboard.</p>
+      <label for="licenseInput">License Key</label>
+      <input id="licenseInput" placeholder="e.g. BYP-PRO-2026" />
+      <button id="activateBtn" class="btn-primary">Activate Software</button>
+      <div id="licenseErr" class="err"></div>
+      <div class="hint">
+        Demo keys: <b>BYP-DEMO-14D</b> (14-Day Trial), <b>BYP-PRO-2026</b> (1-Yr Pro), <b>BYP-ENT-2026</b> (Enterprise)
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Login Gate (Admin / Supervisor / Isolated Travel Operator) -->
+  <div id="loginGate" class="overlay hidden">
+    <div class="panel">
+      <div class="brand-row">
+        <span class="badge">RBAC LOGIN</span>
+        <h1>Sign In</h1>
+      </div>
+      <p class="sub">Travel operators only see their own company's buses, bays, and reports.</p>
+
+      <div class="row-gap" style="margin-bottom:10px;">
+        <button id="tabStaffLogin" class="btn-navy btn-sm" style="flex:1;">Admin / Supervisor</button>
+        <button id="tabOpLogin" class="btn-ghost btn-sm" style="flex:1;">Travel Operator</button>
+      </div>
+
+      <div id="staffLoginForm">
+        <label for="staffEmail">Email (Firebase Auth)</label>
+        <input id="staffEmail" type="email" placeholder="admin@busyardpro.in" />
+        <label for="staffPass">Password</label>
+        <input id="staffPass" type="password" placeholder="••••••••" />
+        <button id="staffLoginBtn" class="btn-primary">Sign In (Staff)</button>
+        <button id="demoAdminBtn" class="btn-ghost" style="width:100%;margin-top:8px;">Quick Demo Admin (Local)</button>
+      </div>
+
+      <div id="opLoginForm" class="hidden">
+        <label for="opUser">Operator Username</label>
+        <input id="opUser" placeholder="vrl" />
+        <label for="opPass">Operator Password</label>
+        <input id="opPass" type="password" placeholder="vrl123" />
+        <button id="opLoginBtn" class="btn-primary">Sign In (Travel Operator)</button>
+        <div class="hint">Sample logins: <b>vrl</b>/vrl123, <b>srs</b>/srs123, <b>orange</b>/orange123, <b>kpn</b>/kpn123, <b>seabird</b>/seabird123</div>
+      </div>
+
+      <div id="loginErr" class="err"></div>
+    </div>
+  </div>
+
+  <!-- 3. Main Application -->
+  <div id="appShell" class="shell hidden">
+    <aside>
+      <div class="side-title">BusYard Pro</div>
+      <div class="side-sub" id="sessionInfo">NH-44 Corridor • Chandapura</div>
+      <button class="nav-btn active" data-tab="overview">Overview & 40-Bay Map</button>
+      <button class="nav-btn" data-tab="checkin">Check-In / Slot Request</button>
+      <button class="nav-btn" data-tab="buses">Active Buses & Passes</button>
+      <button class="nav-btn staff-only" data-tab="crm">Operators CRM</button>
+      <button class="nav-btn staff-only" data-tab="saas">SaaS & License</button>
+      <div class="side-footer">
+        <button id="exportCsvBtn" class="btn-ghost btn-sm">Export CSV</button>
+        <button id="resetDemoBtn" class="btn-ghost btn-sm">Reset Demo Data</button>
+        <button id="logoutBtn" class="btn-navy btn-sm">Sign Out</button>
+      </div>
+    </aside>
+
+    <main>
+      <div class="topbar">
+        <div>
+          <h2 id="pageTitle">Overview & 40-Bay Map</h2>
+          <div style="font-size:12px;color:var(--muted);" id="scopeLabel">Scope: All Yards</div>
+        </div>
+        <div class="row-gap">
+          <span id="syncPill" class="sync-pill">Local Mode</span>
+        </div>
+      </div>
+
+      <!-- Overview -->
+      <section id="tab-overview">
+        <div class="kpis">
+          <div class="card"><div class="kpi-label">Total Bays</div><div class="kpi-val">40</div></div>
+          <div class="card"><div class="kpi-label">Occupied Bays</div><div class="kpi-val" id="kpiOcc">0</div></div>
+          <div class="card"><div class="kpi-label">Available Bays</div><div class="kpi-val" id="kpiFree">40</div></div>
+          <div class="card"><div class="kpi-label">Visible Revenue (₹)</div><div class="kpi-val" id="kpiRev">0</div></div>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:10px;">Live Bay Status (Other operators' occupied bays are locked)</h3>
+          <div id="bayGrid" class="bays"></div>
+        </div>
+      </section>
+
+      <!-- Check-In -->
+      <section id="tab-checkin" class="hidden">
+        <div class="card" style="max-width:620px;">
+          <h3 style="margin-bottom:10px;">Gate Check-In / Slot Request</h3>
+          <div class="grid-2">
+            <div>
+              <label>Bus Number</label>
+              <input id="inBusNo" placeholder="KA-01-AB-4411" />
+            </div>
+            <div>
+              <label>Travel Operator</label>
+              <select id="inOperator"></select>
+            </div>
+            <div>
+              <label>Bay (1–40)</label>
+              <input id="inBay" type="number" min="1" max="40" value="1" />
+            </div>
+            <div>
+              <label>Daily Fee (₹)</label>
+              <input id="inFee" type="number" value="650" />
+            </div>
+          </div>
+          <button id="addBusBtn" class="btn-primary">Check In Bus & Issue Pass</button>
+        </div>
+      </section>
+
+      <!-- Active Buses -->
+      <section id="tab-buses" class="hidden">
+        <div class="card">
+          <h3 style="margin-bottom:10px;">Active Buses & Digital Passes</h3>
+          <table>
+            <thead>
+              <tr><th>Bus No</th><th>Operator</th><th>Bay</th><th>Fee (₹)</th><th>Pass</th><th>Action</th></tr>
+            </thead>
+            <tbody id="busTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- CRM (Staff Only) -->
+      <section id="tab-crm" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-bottom:10px;">Add Travel Operator Credentials</h3>
+            <label>Company Name</label>
+            <input id="crmName" placeholder="Sugama Travels" />
+            <label>Login Username</label>
+            <input id="crmUser" placeholder="sugama" />
+            <label>Login Password</label>
+            <input id="crmPass" placeholder="sugama123" />
+            <button id="saveOpBtn" class="btn-primary">Save Operator</button>
+          </div>
+          <div class="card">
+            <h3 style="margin-bottom:10px;">Registered Operators</h3>
+            <table>
+              <thead><tr><th>Company</th><th>Username</th><th>Password</th></tr></thead>
+              <tbody id="opTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SaaS & License (Staff Only) -->
+      <section id="tab-saas" class="hidden">
+        <div class="card" style="max-width:540px;">
+          <h3 style="margin-bottom:8px;">License & Subscription Status</h3>
+          <p class="sub" id="licenseStatusText"></p>
+          <button id="deactivateLicenseBtn" class="btn-ghost">Deactivate / Change License Key</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // Your Firebase Config (busyard-pro)
+    const firebaseConfig = {
+      apiKey: "AIzaSyDJL-SooIjO4oLKACRQL_hnwRWJar1jBwE",
+      authDomain: "busyard-pro.firebaseapp.com",
+      projectId: "busyard-pro",
+      storageBucket: "busyard-pro.firebasestorage.app",
+      messagingSenderId: "811807430323",
+      appId: "1:811807430323:web:d9fe5b6c81713b94d942c6",
+      measurementId: "G-ZRR831JB27"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const YARD_DOC = doc(db, "yards", "nh44-default");
+
+    const LICENSES = {
+      "BYP-DEMO-14D": { plan: "14-Day Trial (Starter)", expires: "14 days from activation" },
+      "BYP-PRO-2026":  { plan: "Pro Yard (₹9,999/mo)", expires: "Dec 31, 2026" },
+      "BYP-ENT-2026":  { plan: "Enterprise (₹14,999/mo)", expires: "Lifetime" }
+    };
+
+    const SEED_STATE = {
+      operators: [
+        { id: "vrl", name: "VRL Travels", user: "vrl", pass: "vrl123" },
+        { id: "srs", name: "SRS Travels", user: "srs", pass: "srs123" },
+        { id: "orange", name: "Orange Tours", user: "orange", pass: "orange123" },
+        { id: "kpn", name: "KPN Travels", user: "kpn", pass: "kpn123" },
+        { id: "seabird", name: "Seabird Tourists", user: "seabird", pass: "seabird123" }
+      ],
+      buses: [
+        { id: "b1", busNo: "KA-25-F-9012", opId: "vrl", bay: 4, fee: 700, pass: "BYP-VRL-401" },
+        { id: "b2", busNo: "KA-01-AE-7721", opId: "srs", bay: 12, fee: 650, pass: "BYP-SRS-402" },
+        { id: "b3", busNo: "AP-03-TY-5510", opId: "orange", bay: 19, fee: 700, pass: "BYP-ORG-403" }
+      ]
+    };
+
+    let state = loadLocal();
+    let session = JSON.parse(localStorage.getItem("byp_session") || "null");
+    let cloudConnected = false;
+
+    function loadLocal() {
+      const raw = localStorage.getItem("byp_state");
+      return raw ? JSON.parse(raw) : structuredClone(SEED_STATE);
+    }
+
+    async function saveState() {
+      localStorage.setItem("byp_state", JSON.stringify(state));
+      if (auth.currentUser) {
+        try {
+          await setDoc(YARD_DOC, state, { merge: true });
+          setSyncBadge(true, "Firestore Synced");
+        } catch (e) {
+          setSyncBadge(false, "Local Fallback");
+        }
+      }
+    }
+
+    function setSyncBadge(live, text) {
+      const el = document.getElementById("syncPill");
+      el.textContent = text;
+      el.classList.toggle("live", live);
+    }
+
+    function startCloudSync() {
+      if (!auth.currentUser || cloudConnected) return;
+      cloudConnected = true;
+      onSnapshot(YARD_DOC, (snap) => {
+        if (snap.exists()) {
+          state = { ...structuredClone(SEED_STATE), ...snap.data() };
+          localStorage.setItem("byp_state", JSON.stringify(state));
+          renderAll();
+          setSyncBadge(true, "Firestore Live");
+        }
+      }, () => setSyncBadge(false, "Local Mode"));
+    }
+
+    // License Gate
+    const licenseGate = document.getElementById("licenseGate");
+    const loginGate = document.getElementById("loginGate");
+    const appShell = document.getElementById("appShell");
+
+    function checkGates() {
+      const lic = localStorage.getItem("byp_license");
+      if (!lic || !LICENSES[lic]) {
+        licenseGate.classList.remove("hidden");
+        loginGate.classList.add("hidden");
+        appShell.classList.add("hidden");
+        return;
+      }
+      licenseGate.classList.add("hidden");
+      if (!session) {
+        loginGate.classList.remove("hidden");
+        appShell.classList.add("hidden");
+        return;
+      }
+      loginGate.classList.add("hidden");
+      appShell.classList.remove("hidden");
+      applyRoleVisibility();
+      renderAll();
+    }
+
+    document.getElementById("activateBtn").onclick = () => {
+      const key = document.getElementById("licenseInput").value.trim().toUpperCase();
+      if (!LICENSES[key]) {
+        document.getElementById("licenseErr").textContent = "Invalid license key.";
+        return;
+      }
+      localStorage.setItem("byp_license", key);
+      document.getElementById("licenseErr").textContent = "";
+      checkGates();
+    };
+
+    // Login Mode Switch
+    document.getElementById("tabStaffLogin").onclick = () => {
+      document.getElementById("staffLoginForm").classList.remove("hidden");
+      document.getElementById("opLoginForm").classList.add("hidden");
+    };
+    document.getElementById("tabOpLogin").onclick = () => {
+      document.getElementById("opLoginForm").classList.remove("hidden");
+      document.getElementById("staffLoginForm").classList.add("hidden");
+    };
+
+    document.getElementById("staffLoginBtn").onclick = async () => {
+      const email = document.getElementById("staffEmail").value.trim();
+      const pass = document.getElementById("staffPass").value;
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+        session = { role: "admin", label: email };
+        localStorage.setItem("byp_session", JSON.stringify(session));
+        startCloudSync();
+        checkGates();
+      } catch (e) {
+        document.getElementById("loginErr").textContent = e.message;
+      }
+    };
+
+    document.getElementById("demoAdminBtn").onclick = () => {
+      session = { role: "admin", label: "Demo Admin" };
+      localStorage.setItem("byp_session", JSON.stringify(session));
+      checkGates();
+    };
+
+    document.getElementById("opLoginBtn").onclick = () => {
+      const u = document.getElementById("opUser").value.trim().toLowerCase();
+      const p = document.getElementById("opPass").value;
+      const op = state.operators.find(o => o.user.toLowerCase() === u && o.pass === p);
+      if (!op) {
+        document.getElementById("loginErr").textContent = "Invalid travel operator username or password.";
+        return;
+      }
+      session = { role: "operator", opId: op.id, label: op.name };
+      localStorage.setItem("byp_session", JSON.stringify(session));
+      document.getElementById("loginErr").textContent = "";
+      checkGates();
+    };
+
+    document.getElementById("logoutBtn").onclick = async () => {
+      if (auth.currentUser) await signOut(auth).catch(() => {});
+      session = null;
+      localStorage.removeItem("byp_session");
+      checkGates();
+    };
+
+    document.getElementById("deactivateLicenseBtn").onclick = () => {
+      localStorage.removeItem("byp_license");
+      checkGates();
+    };
+
+    function applyRoleVisibility() {
+      const isStaff = session?.role === "admin";
+      document.querySelectorAll(".staff-only").forEach(el => el.classList.toggle("hidden", !isStaff));
+      document.getElementById("sessionInfo").textContent = ${session.label} • ${session.role.toUpperCase()};
+      document.getElementById("scopeLabel").textContent = isStaff
+        ? "Scope: Full Yard (All Operators)"
+        : Scope: Isolated to ${session.label};
+    }
+
+    function visibleBuses() {
+      if (session?.role === "admin") return state.buses;
+      return state.buses.filter(b => b.opId === session?.opId);
+    }
+
+    function renderAll() {
+      // Operator dropdown for check-in
+      const sel = document.getElementById("inOperator");
+      const ops = session?.role === "admin"
+        ? state.operators
+        : state.operators.filter(o => o.id === session?.opId);
+      s
